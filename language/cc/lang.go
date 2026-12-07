@@ -22,6 +22,7 @@ import (
 	"log"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -85,7 +86,7 @@ type (
 
 // Directory from which include is resolved
 func (include ccInclude) sourceDirectory() string {
-	return filepath.Dir(string(include.sourceFile))
+	return path.Dir(string(include.sourceFile))
 }
 
 func (include ccInclude) String() string {

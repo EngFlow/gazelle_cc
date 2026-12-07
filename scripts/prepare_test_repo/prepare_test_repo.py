@@ -111,7 +111,7 @@ def copy_and_transform(input_dir: Path, output_dir: Path) -> None:
     # Walk through input directory
     for root, _, files in os.walk(input_dir):
         rel_root = Path(root).relative_to(input_dir)
-        bazel_package = "//" if rel_root == Path(".") else f"//{rel_root}"
+        bazel_package = "//" if rel_root == Path(".") else f"//{rel_root.as_posix()}"
         filegroup_label = f"{bazel_package}:{PACKAGE_FILEGROUP_NAME}"
 
         # Create corresponding directory in output
