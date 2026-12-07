@@ -156,7 +156,7 @@ func (lang *ccLanguage) resolveSingleInclude(
 
 	// 1. Try resolve using fully qualified path (repository-root relative)
 	if !include.isSystemInclude {
-		relPath := filepath.Join(include.sourceDirectory(), include.path)
+		relPath := path.Join(include.sourceDirectory(), include.path)
 		resolvedLabel, err = lang.resolveImportSpec(c, ix, r, from, resolve.ImportSpec{Lang: languageName, Imp: relPath}, include)
 	}
 

@@ -188,7 +188,7 @@ func shouldExcludeHeader(path string) bool {
 	}
 
 	// Exclude possibly hidden files or directories
-	segments := strings.SplitSeq(path, string(filepath.Separator))
+	segments := strings.SplitSeq(path, "/")
 	for segment := range segments {
 		if strings.HasPrefix(segment, ".") || strings.HasPrefix(segment, "_") {
 			return true
