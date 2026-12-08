@@ -47,6 +47,41 @@ jobs:
         run: |
           bazel test ${{ env.BAZEL_CONFIG }} --test_output=errors //...
 
+  # A separate job because the remote cache's credential helper is a shell
+  # script, which Bazel can't run on Windows.
+  build-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Bazel 7 is left out: protobuf, a dev dependency, doesn't build with
+        # MSVC there.
+        bazel-version: ["", "last_rc"]
+        include:
+          # protobuf_filter_generated keeps stale model.pb.h files in its
+          # source tree on purpose. Bazel has no sandbox on Windows, so cl.exe
+          # includes those instead of the generated headers. (.bazelrc-9
+          # already leaves out language/cc/testdata.)
+          - bazel-version: ""
+            skip-targets: "-//language/cc/testdata:protobuf_filter_generated_compilation"
+          - bazel-version: "last_rc"
+            custom-bazelrc: ".bazelrc-9"
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      USE_BAZEL_VERSION: ${{ matrix.bazel-version }}
+      BAZELRC: ${{ matrix.custom-bazelrc }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 (2026-09-23)
+      # A short output root keeps compiler paths under the 260-character
+      # Windows limit; cl.exe fails on longer ones (D8022). The '--' is quoted
+      # because PowerShell drops a bare -- before bazel sees it.
+      - name: Build
+        run: |
+          bazel --output_user_root=C:/b build '--' //... ${{ matrix.skip-targets }}
+      - name: Test
+        run: |
+          bazel --output_user_root=C:/b test --test_output=errors '--' //... ${{ matrix.skip-targets }}
+
   # Imitate the BCR test in .bcr/presubmit.yml. Keep in sync.
   bcr_test_module:
     strategy:
