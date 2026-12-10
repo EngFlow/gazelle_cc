@@ -22,65 +22,51 @@ jobs:
       # same configurations here.
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-26]
+        os: [ubuntu-24.04, macos-26, windows-2022]
         # "" means use the version in .bazelversion. Add 8.x if that changes.
         bazel-version: ["", "7.x", "last_rc"]
+        exclude:
+          # protobuf, a dev dependency, doesn't build with MSVC on Bazel 7.
+          - os: windows-2022
+            bazel-version: "7.x"
         include:
           # TODO #197: Turn on compilation tests again
           - bazel-version: "last_rc"
             custom-bazelrc: ".bazelrc-9"
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    env:
-      USE_BAZEL_VERSION: ${{ matrix.bazel-version }}
-      BAZELRC: ${{ matrix.custom-bazelrc }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 (2026-09-23)
-      - name: "Set up authentication"
-        if: ${{ env.OPAL_RPC_CREDENTIALS != '' }}
-        shell: bash
-        run: "cp .bazelrc.ci .bazelrc.user"
-      - name: Build
-        run: |
-          bazel build ${{ env.BAZEL_CONFIG }} //...
-      - name: Test
-        run: |
-          bazel test ${{ env.BAZEL_CONFIG }} --test_output=errors //...
-
-  # A separate job because the remote cache's credential helper is a shell
-  # script, which Bazel can't run on Windows.
-  build-windows:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Bazel 7 is left out: protobuf, a dev dependency, doesn't build with
-        # MSVC there.
-        bazel-version: ["", "last_rc"]
-        include:
+          # A short output root keeps compiler paths under the 260-character
+          # limit; cl.exe fails on longer ones (D8022). It's a startup option,
+          # so it can't go in a .bazelrc config such as common:windows.
+          - os: windows-2022
+            startup-flags: "--output_user_root=C:/b"
           # protobuf_filter_generated keeps stale model.pb.h files in its
           # source tree on purpose. Bazel has no sandbox on Windows, so cl.exe
           # includes those instead of the generated headers. (.bazelrc-9
           # already leaves out language/cc/testdata.)
-          - bazel-version: ""
+          - os: windows-2022
+            bazel-version: ""
             skip-targets: "-//language/cc/testdata:protobuf_filter_generated_compilation"
-          - bazel-version: "last_rc"
-            custom-bazelrc: ".bazelrc-9"
-    runs-on: windows-2022
-    timeout-minutes: 60
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'windows-2022' && 60 || 30 }}
     env:
       USE_BAZEL_VERSION: ${{ matrix.bazel-version }}
       BAZELRC: ${{ matrix.custom-bazelrc }}
+      # The remote cache's credential helper is a shell script, which Bazel
+      # can't run on Windows.
+      BAZEL_CONFIG: ${{ matrix.os != 'windows-2022' && secrets.OPAL_RPC_CREDENTIALS != '' && '--config=engflow' || '' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 (2026-09-23)
-      # A short output root keeps compiler paths under the 260-character
-      # Windows limit; cl.exe fails on longer ones (D8022). The '--' is quoted
-      # because PowerShell drops a bare -- before bazel sees it.
+      - name: "Set up authentication"
+        if: ${{ env.BAZEL_CONFIG != '' }}
+        shell: bash
+        run: "cp .bazelrc.ci .bazelrc.user"
+      # '--' is quoted because PowerShell, the default shell on Windows, drops
+      # a bare -- before bazel sees it.
       - name: Build
         run: |
-          bazel --output_user_root=C:/b build '--' //... ${{ matrix.skip-targets }}
+          bazel ${{ matrix.startup-flags }} build ${{ env.BAZEL_CONFIG }} '--' //... ${{ matrix.skip-targets }}
       - name: Test
         run: |
-          bazel --output_user_root=C:/b test --test_output=errors '--' //... ${{ matrix.skip-targets }}
+          bazel ${{ matrix.startup-flags }} test ${{ env.BAZEL_CONFIG }} --test_output=errors '--' //... ${{ matrix.skip-targets }}
 
   # Imitate the BCR test in .bcr/presubmit.yml. Keep in sync.
   bcr_test_module:
