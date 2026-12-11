@@ -17,6 +17,7 @@ package cc
 import (
 	"errors"
 	"flag"
+	"io/fs"
 	"log"
 	"maps"
 	"path"
@@ -122,6 +123,10 @@ func (c *ccLanguage) Configure(config *config.Config, rel string, f *rule.File) 
 			}
 			index, err := loadUserProvidedDependencyIndex(path)
 			if err != nil {
+				if errors.Is(err, fs.ErrNotExist) {
+					// The path is already in the message, and the OS error text differs between platforms.
+					err = fs.ErrNotExist
+				}
 				log.Printf("gazelle_cc: failed to load cc dependencies index: %v, it would be ignored. Reason: %v", path, err)
 				continue
 			}
