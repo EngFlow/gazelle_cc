@@ -10,9 +10,15 @@ concurrency:
   group: ci-${{ github.head_ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  id-token: write
+
 env:
-  OPAL_RPC_CREDENTIALS: ${{ secrets.OPAL_RPC_CREDENTIALS }}
-  BAZEL_CONFIG: ${{ secrets.OPAL_RPC_CREDENTIALS != '' && '--config=engflow' || '' }}
+  CLUSTER_HOST: regolith.cluster.engflow.com
+  # GitHub doesn't provide OIDC tokens to pull requests from forks, so they
+  # can't authenticate with the remote cluster. Build locally instead.
+  BAZEL_CONFIG: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '--config=engflow' || '' }}
 
 jobs:
   build:
@@ -37,9 +43,9 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 (2026-09-23)
       - name: "Set up authentication"
-        if: ${{ env.OPAL_RPC_CREDENTIALS != '' }}
+        if: ${{ env.BAZEL_CONFIG != '' }}
         shell: bash
-        run: "cp .bazelrc.ci .bazelrc.user"
+        run: "scripts/login.sh"
       - name: Build
         run: |
           bazel build ${{ env.BAZEL_CONFIG }} //...
@@ -64,9 +70,9 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 (2026-09-23)
       - name: "Set up authentication"
-        if: ${{ env.OPAL_RPC_CREDENTIALS != '' }}
+        if: ${{ env.BAZEL_CONFIG != '' }}
         shell: bash
-        run: "cp .bazelrc.ci .bazelrc.user && cp ../../scripts/bazel_credential_helper.sh ."
+        run: "../../scripts/login.sh"
       - name: Run Gazelle
         run: "bazel run ${{ env.BAZEL_CONFIG }} //:gazelle"
       - name: Build
@@ -80,9 +86,9 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 (2026-09-23)
       - name: "Set up authentication"
-        if: ${{ env.OPAL_RPC_CREDENTIALS != '' }}
+        if: ${{ env.BAZEL_CONFIG != '' }}
         shell: bash
-        run: "cp .bazelrc.ci .bazelrc.user"
+        run: "scripts/login.sh"
       - name: Install Conan
         run: |
           python3 -m pip install --upgrade pip
@@ -96,9 +102,9 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 (2026-09-23)
       - name: "Set up authentication"
-        if: ${{ env.OPAL_RPC_CREDENTIALS != '' }}
+        if: ${{ env.BAZEL_CONFIG != '' }}
         shell: bash
-        run: "cp .bazelrc.ci .bazelrc.user"
+        run: "scripts/login.sh"
       - name: Execute end to end tests
         run: bash .github/workflows/test_e2e.sh
 

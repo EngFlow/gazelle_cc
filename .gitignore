@@ -18,3 +18,7 @@ ehthumbs.db
 *~
 *.swp
 *.swo
+
+# EngFlow authentication (see scripts/login.sh)
+.ef.toml
+_tools/
