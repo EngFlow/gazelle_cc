@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "engflow": {
+      "type": "http",
+      "url": "https://regolith.cluster.engflow.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${ENGFLOW_JWT:-}"
+      }
+    }
+  }
+}

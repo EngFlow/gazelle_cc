@@ -1,0 +1,34 @@
+# EngFlow Cloud Bridge: Bazel flags for Claude Code cloud sessions.
+# session_start.sh turns on the `engflow_cloud` config in cloud sessions only.
+# Bazel on other machines does not read this file. See README.md.
+
+# The cluster downloads external dependencies (Remote Asset API), and Bazel
+# reads the results from the cluster's CAS. The cloud session cannot download
+# archives of most GitHub repos itself.
+common:engflow_cloud --experimental_remote_downloader=grpcs://regolith.cluster.engflow.com
+# The remote downloader needs a gRPC remote cache. Bazel also uses it as the
+# build cache.
+common:engflow_cloud --remote_cache=grpcs://regolith.cluster.engflow.com
+# Build events go to the cluster, so that its UI and its MCP tools show the
+# build.
+common:engflow_cloud --bes_backend=grpcs://regolith.cluster.engflow.com
+common:engflow_cloud --bes_results_url=https://regolith.cluster.engflow.com/invocations/default/
+# `ef` gives Bazel the token that `ef login` or ENGFLOW_JWT stored.
+common:engflow_cloud --credential_helper=regolith.cluster.engflow.com=ef
+# Private downloads, such as images from ECR: the cluster has no credentials
+# for them, and gets 401 or 403. To fix this, uncomment one line.
+# The first line sends the credentials that Bazel has for a URL (credential
+# helper, .netrc, or the rule's auth) to the cluster with that download.
+# The second line downloads in the VM when the cluster fails. The host must
+# then be in the allowed domains, and the cluster does not cache the file.
+# common:engflow_cloud --experimental_remote_downloader_propagate_credentials
+# common:engflow_cloud --experimental_remote_downloader_local_fallback
+# Remote execution. Remove this line to run actions in the cloud VM.
+# common:engflow_cloud --config=engflow_cloud_re
+
+common:engflow_cloud_re --remote_executor=grpcs://regolith.cluster.engflow.com
+# The image must match the CPU type of the pool's workers (amd64 or arm64).
+common:engflow_cloud_re --remote_default_exec_properties=container-image=docker://<image>
+# common:engflow_cloud_re --remote_default_exec_properties=Pool=<pool>
+# Remote actions run in parallel on the cluster, not on the VM's few cores.
+common:engflow_cloud_re --jobs=50
