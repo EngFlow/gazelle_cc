@@ -18,7 +18,9 @@ def _compilation_test_repo_impl(repository_ctx):
     repository_ctx.watch_tree(source_dir)
     repository_ctx.watch(repo_tool)
 
-    result = repository_ctx.execute([repo_tool, source_dir, "."])
+    # Run the script with the Python toolchain's interpreter: Windows can't execute a .py file directly.
+    python = repository_ctx.path(repository_ctx.attr._python)
+    result = repository_ctx.execute([python, repo_tool, source_dir, "."])
     if result.return_code != 0:
         fail("Failed to generate filegroups in {}: {}".format(repository_ctx.path("."), result.stderr))
 
@@ -36,6 +38,11 @@ _compilation_test_repo = repository_rule(
     """,
     implementation = _compilation_test_repo_impl,
     attrs = {
+        "_python": attr.label(
+            doc = "Python interpreter to run the tool with",
+            default = Label("@python_host//:python"),
+            allow_single_file = True,
+        ),
         "source_dir": attr.string(
             doc = "Source directory to copy files from",
             mandatory = True,

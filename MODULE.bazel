@@ -34,6 +34,7 @@ bazel_dep(name = "rules_python", version = "1.8.3", dev_dependency = True)
 python = use_extension("@rules_python//python/extensions:python.bzl", "python", dev_dependency = True)
 python.defaults(python_version = "3.9")
 python.toolchain(python_version = "3.9")
+use_repo(python, python_host = "python_3_9_host")
 
 gazelle_compilation_tests = use_extension("//bazel:gazelle_compilation_tests.bzl", "gazelle_compilation_tests", dev_dependency = True)
 gazelle_compilation_tests.discover(base_dir = "language/cc/testdata")
