@@ -36,7 +36,7 @@ const (
 var (
 	reContinueLine           = regexp.MustCompile(`^\\[\t\v\f\r ]*\n`)
 	rePreprocessorSystemPath = regexp.MustCompile(`^<[\w-+./]+>`)
-	reLiteralInteger         = regexp.MustCompile(`^(?i)0x[0-9a-f]+|0b[01]+|0[0-7]*|[1-9][0-9]*`)
+	reLiteralInteger         = regexp.MustCompile(`^(?i)(?:0x[0-9a-f]+|0b[01]+|0[0-7]*|[1-9][0-9]*)`)
 	reLiteralString          = regexp.MustCompile(`^` + reWideStringPrefix + `"(?:[^"\\\n]|\\.)*"`)
 	reLiteralRawStringBegin  = regexp.MustCompile(`^` + reWideStringPrefix + `R"([^()\\\s]{0,16})\(`)
 	reIdentifier             = regexp.MustCompile(`^(?i)[a-z_][a-z0-9_]*`)
@@ -164,8 +164,9 @@ func (lx *Lexer) NextToken() Token {
 			}
 			lxm = lexeme{tokenType: TokenType_CommentSingleLine, length: end}
 		} else if bytes.HasPrefix(lx.dataLeft, []byte("/*")) {
-			if end := bytes.Index(lx.dataLeft, []byte("*/")); end >= 0 {
-				lxm = lexeme{tokenType: TokenType_CommentMultiLine, length: end + 2}
+			// skip the opening "/*", so that its '*' can't also close the comment
+			if end := bytes.Index(lx.dataLeft[2:], []byte("*/")); end >= 0 {
+				lxm = lexeme{tokenType: TokenType_CommentMultiLine, length: 2 + end + 2}
 			}
 		}
 	case '#':
@@ -238,6 +239,9 @@ func (lx *Lexer) NextToken() Token {
 		// scan forward to some well-understood characters
 		if begin := reTokenBegin.FindIndex(lx.dataLeft[1:]); begin != nil {
 			lxm = lexeme{tokenType: TokenType_Unassigned, length: 1 + begin[0]}
+		} else {
+			// nothing recognizable is left, take the rest of the input
+			lxm = lexeme{tokenType: TokenType_Unassigned, length: len(lx.dataLeft)}
 		}
 	}
 

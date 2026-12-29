@@ -76,6 +76,27 @@ func TestNextToken(t *testing.T) {
 			expected: Token{Type: TokenType_CommentMultiLine, Location: CursorInit, Content: "/*\n  This is a multi line comment\n*/"},
 		},
 		{
+			input:    []byte("/*/ not closed yet */ int a;"),
+			expected: Token{Type: TokenType_CommentMultiLine, Location: CursorInit, Content: "/*/ not closed yet */"},
+		},
+		{
+			input:    []byte("/**/ int a; /**/"),
+			expected: Token{Type: TokenType_CommentMultiLine, Location: CursorInit, Content: "/**/"},
+		},
+		{
+			// An integer later in the input must not affect the length of this token.
+			input:    []byte(": int limit = 1000;"),
+			expected: Token{Type: TokenType_Unassigned, Location: CursorInit, Content: ":"},
+		},
+		{
+			input:    []byte(":"),
+			expected: Token{Type: TokenType_Unassigned, Location: CursorInit, Content: ":"},
+		},
+		{
+			input:    []byte(":::"),
+			expected: Token{Type: TokenType_Unassigned, Location: CursorInit, Content: ":::"},
+		},
+		{
 			input:    []byte(`"This is a string literal"`),
 			expected: Token{Type: TokenType_LiteralString, Location: CursorInit, Content: `"This is a string literal"`},
 		},
