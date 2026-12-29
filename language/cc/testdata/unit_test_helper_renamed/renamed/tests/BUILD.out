@@ -1,0 +1,13 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+cc_library(
+    name = "my_helpers",
+    srcs = ["helper.cc"],
+    hdrs = ["helper.h"],
+)
+
+cc_test(
+    name = "foo_test",
+    srcs = ["foo_test.cc"],
+    deps = [":my_helpers"],
+)

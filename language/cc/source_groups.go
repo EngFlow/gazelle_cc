@@ -73,6 +73,7 @@ func (groups *sourceGroups) sort() {
 
 // Modify the sourceGroups entry refered by current groupId and rename it as replacement.
 // If the sourceGrops contians entry with replacement groupId their content would be merged
+// Dependencies on current are redirected to replacement. The resulting group never depends on itself.
 // Returns false if sourceGroups does not define entry with current groupId or true otherwise
 func (g *sourceGroups) renameOrMergeWith(current groupId, replacement groupId) bool {
 	if current == replacement {
@@ -92,7 +93,26 @@ func (g *sourceGroups) renameOrMergeWith(current groupId, replacement groupId) b
 	}
 	(*g)[replacement] = node
 	delete(*g, current)
+	for id, other := range *g {
+		other.dependsOn = replaceDependency(other.dependsOn, current, replacement)
+		if id == replacement {
+			other.dependsOn = slices.DeleteFunc(other.dependsOn, func(dep groupId) bool { return dep == replacement })
+		}
+	}
 	return true
+}
+
+// Returns deps with current replaced by replacement, without introducing duplicates
+func replaceDependency(deps []groupId, current groupId, replacement groupId) []groupId {
+	idx := slices.Index(deps, current)
+	if idx < 0 {
+		return deps
+	}
+	if slices.Contains(deps, replacement) {
+		return slices.Delete(deps, idx, idx+1)
+	}
+	deps[idx] = replacement
+	return deps
 }
 
 // Groups source files based on headers and their dependencies

@@ -88,5 +88,6 @@ use_repo(
     "compilation_test_subdirectory_match_conflict",
     "compilation_test_subdirectory_with_build_file",
     "compilation_test_tests_directory",
+    "compilation_test_unit_test_helper_renamed",
     "compilation_test_virtual_include_paths",
 )

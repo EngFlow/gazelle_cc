@@ -213,6 +213,72 @@ func TestSourceGroups(t *testing.T) {
 	}
 }
 
+func TestRenameOrMergeWithUpdatesDependencies(t *testing.T) {
+	testCases := []struct {
+		desc     string
+		groups   sourceGroups
+		expected map[groupId][]groupId
+	}{
+		{
+			desc: "Rename redirects groups that depend on the old id",
+			groups: sourceGroups{
+				"foo_test": {dependsOn: []groupId{"helper", "other"}},
+				"helper":   {},
+				"other":    {},
+			},
+			expected: map[groupId][]groupId{
+				"foo_test": {"my_helpers", "other"},
+			},
+		},
+		{
+			desc: "Merge does not list the replacement twice",
+			groups: sourceGroups{
+				"foo_test":   {dependsOn: []groupId{"helper", "my_helpers"}},
+				"helper":     {},
+				"my_helpers": {},
+			},
+			expected: map[groupId][]groupId{
+				"foo_test": {"my_helpers"},
+			},
+		},
+		{
+			desc: "Merge into a group that depended on the old id does not depend on itself",
+			groups: sourceGroups{
+				"helper":     {dependsOn: []groupId{"base"}},
+				"my_helpers": {dependsOn: []groupId{"helper"}},
+				"base":       {},
+			},
+			expected: map[groupId][]groupId{
+				"my_helpers": {"base"},
+			},
+		},
+		{
+			desc: "Merge of a group that depended on the replacement does not depend on itself",
+			groups: sourceGroups{
+				"helper":     {dependsOn: []groupId{"my_helpers", "base"}},
+				"my_helpers": {},
+				"base":       {},
+			},
+			expected: map[groupId][]groupId{
+				"my_helpers": {"base"},
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.desc, func(t *testing.T) {
+			assert.True(t, tc.groups.renameOrMergeWith("helper", "my_helpers"))
+			actual := map[groupId][]groupId{}
+			for id, group := range tc.groups {
+				if len(group.dependsOn) > 0 {
+					actual[id] = group.dependsOn
+				}
+			}
+			assert.Equal(t, tc.expected, actual)
+		})
+	}
+}
+
 type sourceGroupSummary struct {
 	id      groupId
 	sources []string
