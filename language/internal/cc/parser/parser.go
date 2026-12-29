@@ -112,7 +112,11 @@ func (p *parser) parseExprPrecedence(minPrecedence precedence) (Expr, error) {
 	if exists && rule.prefixParser != nil {
 		result, err = rule.prefixParser(p)
 	} else {
-		result, err = parseValue(p.nextToken())
+		token := p.nextToken()
+		result, err = parseValue(token)
+		if err == nil && token.Type == lexer.TokenType_LiteralInteger {
+			p.skipIntSuffix(token)
+		}
 	}
 
 	if err != nil {
@@ -596,8 +600,27 @@ func parseValue(token lexer.Token) (Value, error) {
 	return nil, fmt.Errorf("%s: expected %s or %s, got %s", token.Location, lexer.TokenType_LiteralInteger, lexer.TokenType_Identifier, token.Type)
 }
 
-// parseIntLiteral parses an integer literal in decimal, octal, or hex form,
-// ignoring C suffixes.
+// intSuffixRegex matches the C and C++ integer suffixes: u, l and ll, in either
+// case and order. The two letters of ll must have the same case.
+var intSuffixRegex = regexp.MustCompile(`^(?:[uU](?:l|L|ll|LL)?|(?:l|L|ll|LL)[uU]?)$`)
+
+// skipIntSuffix drops the suffix of an integer literal, for example the L in
+// 201703L. The lexer returns it as a separate identifier that starts where the
+// literal ends.
+func (p *parser) skipIntSuffix(literal lexer.Token) {
+	if p.peekToken() != lexer.TokenType_Identifier {
+		return
+	}
+	next := p.tokensLeft[0]
+	end := literal.Location
+	end.Column += len(literal.Content)
+	if next.Location == end && intSuffixRegex.MatchString(next.Content) {
+		p.nextToken()
+	}
+}
+
+// parseIntLiteral parses an integer literal in decimal, octal, or hex form. It
+// rejects C suffixes; skipIntSuffix handles those in #if expressions.
 func parseIntLiteral(tok string) (int, error) {
 	v, err := strconv.ParseInt(tok, 0, 32)
 	return int(v), err

@@ -865,3 +865,45 @@ func TestParseSourceHasMain(t *testing.T) {
 		assert.Equal(t, tc.expected, result.HasMain, "Test case %d, Input: %v", idx, tc.input)
 	}
 }
+
+func TestParseIntSuffix(t *testing.T) {
+	parsed := map[string]int{
+		"201703L":  201703,
+		"201703l":  201703,
+		"1u":       1,
+		"1UL":      1,
+		"1LU":      1,
+		"1ll":      1,
+		"1uLL":     1,
+		"1llU":     1,
+		"0L":       0,
+		"0755L":    493,
+		"0x30000L": 0x30000,
+		"0b11u":    3,
+	}
+	for literal, value := range parsed {
+		t.Run(literal, func(t *testing.T) {
+			result := ParseSource([]byte("#if (__cplusplus >= " + literal + ") && defined(FOO)\n#include \"a.h\"\n#endif\n"))
+			assert.Empty(t, result.Errors)
+			assert.Equal(t, []Directive{
+				IfBlock{Branches: []ConditionalBranch{{
+					Kind: IfBranch,
+					Condition: And{
+						L: Compare{Left: Ident("__cplusplus"), Op: lexer.TokenType_OperatorGreaterOrEqual, Right: ConstantInt(value)},
+						R: Defined{Name: Ident("FOO")},
+					},
+					Body: []Directive{IncludeDirective{Path: "a.h", LineNumber: 2}},
+				}}},
+			}, result.Directives)
+		})
+	}
+
+	// Not a suffix, or not attached to the literal
+	for _, literal := range []string{"1X", "1lL", "1uu", "1LLL", "1 L", "1/**/L"} {
+		t.Run(literal, func(t *testing.T) {
+			result := ParseSource([]byte("#if FOO == " + literal + "\n#endif\n"))
+			assert.Len(t, result.Errors, 1)
+			assert.Empty(t, result.Directives)
+		})
+	}
+}
